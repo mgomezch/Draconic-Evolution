@@ -97,7 +97,14 @@ public class ContainerAdvTool extends ContainerDataSync {
 
     @Override
     public boolean canInteractWith(EntityPlayer player) {
-        return true;
+        return player.worldObj.isRemote || inventoryTool.isInPlace();
+    }
+
+    @Override
+    public ItemStack slotClick(int slot, int button, int mode, EntityPlayer player) {
+        // The open tool has to stay in its slot
+        if (!canInteractWith(player) || mode == 2 && button == inventoryItemSlot) return null;
+        return super.slotClick(slot, button, mode, player);
     }
 
     @Override
@@ -133,7 +140,7 @@ public class ContainerAdvTool extends ContainerDataSync {
     }
 
     @Override
-    public void receiveSyncData(int index, int value) {
+    public void receiveClientData(int index, int value) {
         if (index == 0) {
             updateInventoryStack(value);
         } else if (index == 1) {
@@ -142,6 +149,7 @@ public class ContainerAdvTool extends ContainerDataSync {
     }
 
     public void updateInventoryStack(int slot) {
+        if (slot < 0 || slot >= player.inventory.getSizeInventory()) return;
         this.inventoryItemSlot = slot;
         if (player.worldObj.isRemote) {
             sendObjectToServer(null, 0, slot);

@@ -132,6 +132,11 @@ public class InventoryTool implements IInventory {
         return true;
     }
 
+    /** Whether the open tool is still in the slot it was opened from. */
+    public boolean isInPlace() {
+        return slot == -1 || player.inventory.getStackInSlot(slot) == inventoryItem;
+    }
+
     private ItemStack getItem() {
         if (slot != -1 && player.inventory.getStackInSlot(slot) != null
                 && inventoryItem != null

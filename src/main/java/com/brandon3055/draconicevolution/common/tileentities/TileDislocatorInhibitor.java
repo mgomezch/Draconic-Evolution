@@ -182,13 +182,8 @@ public class TileDislocatorInhibitor extends TileEntity implements IInventory {
 
     @Override
     public ItemStack decrStackSize(int index, int count) {
-        ItemStack item = this.filter[index];
-        this.filter[index] = null;
-        if (item == null) {
-            return null;
-        }
-        item.stackSize = 0;
-        return item;
+        // The filter only holds ghost items
+        return null;
     }
 
     @Override
@@ -208,7 +203,8 @@ public class TileDislocatorInhibitor extends TileEntity implements IInventory {
 
     @Override
     public boolean isUseableByPlayer(EntityPlayer player) {
-        return true;
+        return worldObj.getTileEntity(xCoord, yCoord, zCoord) == this
+                && player.getDistanceSq(xCoord + 0.5, yCoord + 0.5, zCoord + 0.5) < 64;
     }
 
     @Override
@@ -223,7 +219,7 @@ public class TileDislocatorInhibitor extends TileEntity implements IInventory {
 
     @Override
     public boolean isItemValidForSlot(int index, ItemStack stack) {
-        return true;
+        return false;
     }
 
     @Override

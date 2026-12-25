@@ -1,11 +1,11 @@
 package com.brandon3055.draconicevolution.common.network;
 
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 
-import com.brandon3055.draconicevolution.DraconicEvolution;
 import com.brandon3055.draconicevolution.common.ModItems;
 import com.brandon3055.draconicevolution.common.handler.ConfigHandler;
 import com.brandon3055.draconicevolution.common.utils.ItemNBTHelper;
@@ -30,6 +30,9 @@ public class TeleporterPacket implements IMessage {
     public static final int TELEPORT = 8;
     public static final int SCROLL = 9;
     public static final int MOVELOCATION = 10;
+
+    public static final int MAX_LOCATIONS = 100;
+    public static final int MAX_NAME_LENGTH = 40;
 
     private int data = 0;
     private boolean dataB;
@@ -135,7 +138,8 @@ public class TeleporterPacket implements IMessage {
 
         @Override
         public IMessage onMessage(TeleporterPacket message, MessageContext ctx) {
-            ItemStack teleporter = ctx.getServerHandler().playerEntity.getHeldItem();
+            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            ItemStack teleporter = player.getHeldItem();
             if (teleporter == null || teleporter.getItem() != ModItems.teleporterMKII) return null;
 
             NBTTagCompound compound = teleporter.getTagCompound();
@@ -143,11 +147,19 @@ public class TeleporterPacket implements IMessage {
             NBTTagList list = (NBTTagList) compound.getTag("Locations");
             if (list == null) list = new NBTTagList();
 
+            if (message.function == UPDATEDESTINATION || message.function == UPDATELOCK
+                    || message.function == REMOVEDESTINATION
+                    || message.function == UPDATENAME
+                    || message.function == TELEPORT) {
+                if (message.data < 0 || message.data >= list.tagCount()) return null;
+            }
+
+            if (message.location != null && message.location.getName().length() > MAX_NAME_LENGTH) return null;
+
             if (message.function == ADDDESTINATION) {
+                if (list.tagCount() >= MAX_LOCATIONS) return null;
                 NBTTagCompound tag = new NBTTagCompound();
-                message.location.setDimentionName(
-                        DraconicEvolution.proxy.getMCServer()
-                                .worldServerForDimension(message.location.getDimension()).provider.getDimensionName());
+                setToPlayer(message.location, player);
                 message.location.writeToNBT(tag);
                 list.appendTag(tag);
                 compound.setTag("Locations", list);
@@ -180,9 +192,7 @@ public class TeleporterPacket implements IMessage {
 
             if (message.function == UPDATEDESTINATION) {
                 NBTTagCompound tag = list.getCompoundTagAt(message.data);
-                message.location.setDimentionName(
-                        DraconicEvolution.proxy.getMCServer()
-                                .worldServerForDimension(message.location.getDimension()).provider.getDimensionName());
+                setToPlayer(message.location, player);
                 message.location.writeToNBT(tag);
                 list.func_150304_a(message.data, tag);
                 compound.setTag("Locations", list);
@@ -209,11 +219,13 @@ public class TeleporterPacket implements IMessage {
 
             if (message.function == TELEPORT) {
                 int fuel = ItemNBTHelper.getInteger(teleporter, "Fuel", 0);
-                if (!ctx.getServerHandler().playerEntity.capabilities.isCreativeMode)
+                if (!player.capabilities.isCreativeMode) {
+                    if (fuel <= 0) return null;
                     ItemNBTHelper.setInteger(teleporter, "Fuel", fuel - 1);
+                }
                 Teleporter.TeleportLocation destination = new Teleporter.TeleportLocation();
                 destination.readFromNBT(list.getCompoundTagAt(message.data));
-                destination.sendEntityToCoords(ctx.getServerHandler().playerEntity);
+                destination.sendEntityToCoords(player);
             }
 
             if (message.function == MOVELOCATION) {
@@ -259,8 +271,8 @@ public class TeleporterPacket implements IMessage {
                 int fuel = ItemNBTHelper.getInteger(teleporter, "Fuel", 0);
                 int count = 0;
                 for (int i = 0; i < message.data; i++) {
-                    if (ctx.getServerHandler().playerEntity.inventory.hasItem(Items.ender_pearl)) {
-                        ctx.getServerHandler().playerEntity.inventory.consumeInventoryItem(Items.ender_pearl);
+                    if (player.inventory.hasItem(Items.ender_pearl)) {
+                        player.inventory.consumeInventoryItem(Items.ender_pearl);
                         count++;
                     } else break;
                 }
@@ -275,6 +287,16 @@ public class TeleporterPacket implements IMessage {
                 ItemNBTHelper.setInteger(teleporter, "SelectionOffset", message.data);
             }
             return null;
+        }
+
+        private static void setToPlayer(Teleporter.TeleportLocation location, EntityPlayerMP player) {
+            location.setXCoord(player.posX);
+            location.setYCoord(player.posY);
+            location.setZCoord(player.posZ);
+            location.setPitch(player.rotationPitch);
+            location.setYaw(player.rotationYaw);
+            location.setDimension(player.dimension);
+            location.setDimentionName(player.worldObj.provider.getDimensionName());
         }
     }
 }
